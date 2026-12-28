@@ -263,7 +263,11 @@ JavaScript тексты своих черновиков, поэтому обще
 | BRIDGE_MCP_TRANSPORT | stdio (default) / streamable-http |
 | BRIDGE_MCP_HOST | хост MCP-сервера для streamable-http (default 127.0.0.1) |
 | BRIDGE_MCP_PORT | порт MCP-сервера для streamable-http (default 8765) |
-| BRIDGE_DEEPGRAM_API_KEY | ключ Deepgram: голосовые, аудио и видеокружки (voice/audio/video_note) → текст (опционально, default пусто — без него не расшифровываются) |
+| BRIDGE_DEEPGRAM_API_KEY | ключ Deepgram: голосовые, аудио и видеокружки (voice/audio/video_note) → текст (опционально; также используется как фолбэк при `BRIDGE_LOCAL_STT_URL`) |
+| BRIDGE_LOCAL_STT_URL | опциональный локальный HTTP STT-сервис (например `http://localhost:8735/v1/listen`); пробуется первым, при сбое фолбэк на Deepgram |
+| BRIDGE_LOCAL_STT_TOKEN | опциональный Bearer-токен для `BRIDGE_LOCAL_STT_URL` |
+| BRIDGE_LOCAL_STT_LANGUAGE | язык для локального STT (по умолчанию `multi`) |
+| BRIDGE_LOCAL_STT_TIMEOUT_SEC | таймаут локального STT в секундах до фолбэка на Deepgram (по умолчанию `30.0`) |
 | BRIDGE_MEDIA_RETENTION_DAYS | 0 = хранить вечно (default); файлы медиа старше N дней удаляются с диска, тексты и file_id остаются |
 | BRIDGE_EDITOR_URL | HTTPS-адрес страницы Mini App-редактора (по умолчанию пусто = редактирование выключено; страницу `docs/editor.html` размещаете сами, см. [Редактирование черновиков](#редактирование-черновиков-mini-app)) |
 

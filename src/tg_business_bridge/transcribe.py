@@ -34,9 +34,15 @@ def _content_type(path: str) -> str:
 def _extract_transcript(data: object) -> str:
     if not isinstance(data, dict):
         raise ValueError("unexpected JSON root")
-    if isinstance(data.get("text"), str):
-        return data["text"]
-    return data["results"]["channels"][0]["alternatives"][0]["transcript"]
+    if "text" in data:
+        text = data["text"]
+        if not isinstance(text, str):
+            raise ValueError("local stt 'text' field is not a string")
+        return text
+    transcript = data["results"]["channels"][0]["alternatives"][0]["transcript"]
+    if not isinstance(transcript, str):
+        raise ValueError("local stt nested 'transcript' field is not a string")
+    return transcript
 
 
 async def _transcribe_local(
@@ -48,7 +54,10 @@ async def _transcribe_local(
     language: str,
     timeout_sec: float,
 ) -> tuple[bool, str | None]:
-    """Пробует локальный STT-сервис. Возвращает (succeeded, transcript)."""
+    """Пробует локальный STT-сервис. Возвращает (succeeded, transcript).
+
+    В журнал пишет только статус/класс ошибки (без URL, токена и текста ответа).
+    """
     headers = {"Content-Type": content_type}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -58,13 +67,13 @@ async def _transcribe_local(
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.post(url, params=params, headers=headers, data=audio_bytes) as resp:
                 if resp.status != 200:
-                    log.warning("local stt failed (%s): HTTP %s", url, resp.status)
+                    log.warning("local stt failed: HTTP %s", resp.status)
                     return False, None
                 data = await resp.json()
         transcript = _extract_transcript(data)
         return True, (transcript.strip() or None)
     except _TRANSCRIBE_ERRORS as e:
-        log.warning("local stt error (%s): %s", url, e)
+        log.warning("local stt error: %s", type(e).__name__)
         return False, None
 
 
@@ -90,6 +99,8 @@ async def _transcribe_deepgram(
                     return None
                 data = await resp.json()
         transcript = data["results"]["channels"][0]["alternatives"][0]["transcript"]
+        if not isinstance(transcript, str):
+            return None
         return transcript or None
     except _TRANSCRIBE_ERRORS as e:
         log.warning("deepgram transcription error for %s: %s", path, e)
@@ -111,8 +122,8 @@ async def transcribe_file(
     """
     try:
         audio_bytes = Path(path).read_bytes()
-    except OSError as e:
-        log.warning("transcription read error for %s: %s", path, e)
+    except (OSError, ValueError) as e:
+        log.warning("transcription read error for %s: %s", path, type(e).__name__)
         return None
 
     content_type = _content_type(path)

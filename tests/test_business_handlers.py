@@ -101,10 +101,11 @@ async def test_voice_message_transcribed_when_api_key_set(conn, settings, monkey
 
 @pytest.mark.asyncio
 async def test_voice_message_transcribed_when_only_local_stt_set(conn, settings, monkeypatch):
-    monkeypatch.delenv("BRIDGE_DEEPGRAM_API_KEY", raising=False)
-    monkeypatch.setenv("BRIDGE_LOCAL_STT_URL", "http://127.0.0.1:8735/v1/listen")
+    monkeypatch.setenv("BRIDGE_DEEPGRAM_API_KEY", "")
+    monkeypatch.setenv("BRIDGE_LOCAL_STT_URL", "http://localhost:8735/v1/listen")
     monkeypatch.setenv("BRIDGE_LOCAL_STT_TOKEN", "tok-123")
     monkeypatch.setenv("BRIDGE_LOCAL_STT_LANGUAGE", "ru")
+    monkeypatch.setenv("BRIDGE_LOCAL_STT_TIMEOUT_SEC", "12.5")
     settings = Settings()
     bot = _bot()
     bot.get_file.return_value.file_path = "voice/f.oga"
@@ -121,12 +122,40 @@ async def test_voice_message_transcribed_when_only_local_stt_set(conn, settings,
     ) as mock_transcribe:
         await on_business_message(m, conn=conn, bot=bot, settings=settings)
     mock_transcribe.assert_awaited_once()
-    _, kwargs = mock_transcribe.call_args
-    assert kwargs["local_stt_url"] == "http://127.0.0.1:8735/v1/listen"
+    args, kwargs = mock_transcribe.call_args
+    assert args[1] == ""
+    assert kwargs["local_stt_url"] == "http://localhost:8735/v1/listen"
     assert kwargs["local_stt_token"] == "tok-123"
     assert kwargs["local_stt_language"] == "ru"
+    assert kwargs["local_stt_timeout_sec"] == 12.5
     row = conn.execute("SELECT * FROM messages").fetchone()
     assert row["text"] == "локально"
+
+
+@pytest.mark.asyncio
+async def test_voice_message_passes_both_local_stt_and_deepgram_key(conn, settings, monkeypatch):
+    monkeypatch.setenv("BRIDGE_DEEPGRAM_API_KEY", "dg-fb-key")
+    monkeypatch.setenv("BRIDGE_LOCAL_STT_URL", "http://localhost:8735/v1/listen")
+    monkeypatch.setenv("BRIDGE_LOCAL_STT_TIMEOUT_SEC", "19.0")
+    settings = Settings()
+    bot = _bot()
+    bot.get_file.return_value.file_path = "voice/f.oga"
+
+    async def fake_download(file_path, destination):
+        from pathlib import Path
+        Path(destination).write_bytes(b"v")
+
+    bot.download_file.side_effect = fake_download
+    m = _m(voice={"file_id": "V1", "file_unique_id": "U1", "duration": 2, "file_size": 100})
+    with patch(
+        "tg_business_bridge.daemon.business_handlers.transcribe.transcribe_file",
+        AsyncMock(return_value="ок"),
+    ) as mock_transcribe:
+        await on_business_message(m, conn=conn, bot=bot, settings=settings)
+    args, kwargs = mock_transcribe.call_args
+    assert args[1] == "dg-fb-key"
+    assert kwargs["local_stt_url"] == "http://localhost:8735/v1/listen"
+    assert kwargs["local_stt_timeout_sec"] == 19.0
 
 
 @pytest.mark.asyncio
