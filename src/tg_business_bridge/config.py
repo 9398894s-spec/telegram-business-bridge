@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     mcp_host: str = "127.0.0.1"
     mcp_port: int = 8765
     deepgram_api_key: str = ""
+    local_stt_url: str = ""
+    local_stt_token: str = ""
+    local_stt_language: str = "multi"
+    local_stt_timeout_sec: float = 30.0
     media_retention_days: int = 0  # 0 = хранить вечно (по умолчанию); тексты хранятся вечно всегда
     editor_url: str = ""  # адрес своей копии docs/editor.html; "" = редактирование черновиков выключено
 

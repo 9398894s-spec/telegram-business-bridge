@@ -58,9 +58,16 @@ async def on_business_message(
         rel = await media.download_media(bot, row, settings.media_dir)
         if rel is not None:
             db.set_media_path(conn, rowid, rel)
-            if settings.deepgram_api_key and row["media_type"] in _TRANSCRIBABLE_MEDIA:
+            if (settings.local_stt_url or settings.deepgram_api_key) and row["media_type"] in _TRANSCRIBABLE_MEDIA:
                 abs_path = str(settings.data_dir / rel)
-                transcript = await transcribe.transcribe_file(abs_path, settings.deepgram_api_key)
+                transcript = await transcribe.transcribe_file(
+                    abs_path,
+                    settings.deepgram_api_key,
+                    local_stt_url=settings.local_stt_url,
+                    local_stt_token=settings.local_stt_token,
+                    local_stt_language=settings.local_stt_language,
+                    local_stt_timeout_sec=settings.local_stt_timeout_sec,
+                )
                 if transcript:
                     text = f"{row['text']}\n{transcript}" if row["text"] else transcript
                     db.set_message_text(conn, rowid, text)
