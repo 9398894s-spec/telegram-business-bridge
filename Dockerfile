@@ -1,8 +1,9 @@
 FROM python:3.12-slim
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
 WORKDIR /app
-COPY pyproject.toml uv.lock ./
-RUN uv sync --no-dev
+
 COPY . .
-RUN uv sync --frozen --no-dev
-CMD ["uv", "run", "tg-business-bridge"]
+
+RUN pip install --no-cache-dir .
+
+CMD ["python", "-m", "tg_business_bridge"]
